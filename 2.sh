@@ -1,23 +1,5 @@
 #!/usr/bin/env bash
 
-# --- SPINNER FUNKCIÓ ---
-spinner() {
-    local frames=(
-        "●     ●     ●     ●     ●     ●"
-        "  ●     ●     ●     ●     ●     ●"
-        "    ●     ●     ●     ●     ●     ●"
-        "      ●     ●     ●     ●     ●     ●"
-        "        ●     ●     ●     ●     ●     ●"
-        "          ●     ●     ●     ●     ●     ●"
-    )
-    while true; do
-        for frame in "${frames[@]}"; do
-            printf "\r\e[36m%s\e[0m" "$frame"
-            sleep 0.12
-        done
-    done
-}
-
 set -e
 export DEBIAN_FRONTEND=noninteractive
 
@@ -71,6 +53,7 @@ fi
 ########################################
 if [[ "$MODE" == "1" ]]; then
 
+# telepítettségi státuszok
 NODE_STATUS=$(is_installed node-red)
 LAMP_STATUS=$(is_installed lamp)
 MQTT_STATUS=$(is_installed mqtt)
@@ -90,6 +73,7 @@ echo -e "  \e[36m5\e[0m - mc                  – $MC_STATUS"
 
 read -rp $'\e[37mVálasztás: \e[0m' CHOICES </dev/tty || CHOICES=""
 
+# Ha az 1-es opció van kiválasztva, mindent telepít
 if echo "$CHOICES" | grep -qw "1"; then
   INSTALL_NODE_RED=1
   INSTALL_LAMP=1
@@ -97,6 +81,7 @@ if echo "$CHOICES" | grep -qw "1"; then
   INSTALL_MC=1
 fi
 
+# Egyéb opciók
 for c in $CHOICES; do
   case "$c" in
     2) INSTALL_NODE_RED=1 ;;
@@ -106,37 +91,52 @@ for c in $CHOICES; do
   esac
 done
 
+# Ha nincs választás
 if [[ $INSTALL_NODE_RED -eq 0 && $INSTALL_LAMP -eq 0 && $INSTALL_MQTT -eq 0 && $INSTALL_MC -eq 0 ]]; then
   echo -e "\e[33mNincs kiválasztva semmi, kilépés.\e[0m"
   exit 0
 fi
 
 ########################################
-### KONKRÉT TELEPÍTÉSI LÉPÉSEK SPINNERREL
+### KONKRÉT TELEPÍTÉSI LÉPÉSEK
 ########################################
-
-echo -e "\e[36mTelepítés folyamatban...\e[0m"
-spinner &
-SPID=$!
 
 apt-get update -y && apt-get upgrade -y
 apt-get install -y curl wget unzip ca-certificates gnupg lsb-release
 
-if [[ $INSTALL_NODE_RED -eq 1 ]]; then npm install -g --unsafe-perm node-red || true; fi
-if [[ $INSTALL_LAMP -eq 1 ]]; then apt-get install -y apache2 mariadb-server php libapache2-mod-php php-mysql php-mbstring php-zip php-gd php-json php-curl; fi
-if [[ $INSTALL_MQTT -eq 1 ]]; then apt-get install -y mosquitto mosquitto-clients; fi
-if [[ $INSTALL_MC -eq 1 ]]; then apt-get install -y mc; fi
-
-kill $SPID >/dev/null 2>&1
-printf "\r\e[32mTelepítés kész!        \e[0m\n"
-exit 0
+# Node-RED telepítés
+if [[ $INSTALL_NODE_RED -eq 1 ]]; then
+  npm install -g --unsafe-perm node-red || true
 fi
 
+# LAMP telepítés
+if [[ $INSTALL_LAMP -eq 1 ]]; then
+  apt-get install -y apache2 mariadb-server php libapache2-mod-php php-mysql \
+    php-mbstring php-zip php-gd php-json php-curl
+fi
+
+# MQTT telepítés
+if [[ $INSTALL_MQTT -eq 1 ]]; then
+  apt-get install -y mosquitto mosquitto-clients
+fi
+
+# mc telepítés
+if [[ $INSTALL_MC -eq 1 ]]; then
+  apt-get install -y mc
+fi
+
+echo -e "\e[32mTelepítés kész!\e[0m"
+exit 0
+fi  # TELEPÍTÉS vége
+
+
+
 ########################################
-###              TÖRLÉS (Spinnerrel)  ###
+###              TÖRLÉS               ###
 ########################################
 if [[ "$MODE" == "2" ]]; then
 
+# telepítettségi státuszok
 NODE_STATUS=$(is_installed node-red)
 LAMP_STATUS=$(is_installed lamp)
 MQTT_STATUS=$(is_installed mqtt)
@@ -156,6 +156,7 @@ echo -e "  \e[36m5\e[0m - mc                  – $MC_STATUS"
 
 read -rp $'\e[37mVálasztás: \e[0m' DEL </dev/tty || DEL=""
 
+# Ha 1 → mindent töröl
 if echo "$DEL" | grep -qw "1"; then
   REMOVE_NODE_RED=1
   REMOVE_LAMP=1
@@ -172,14 +173,30 @@ for d in $DEL; do
   esac
 done
 
-echo -e "\e[31mEltávolítás folyamatban...\e[0m"
-spinner &
-SPID=$!
+########################################
+### KONKRÉT TÖRLÉSI LÉPÉSEK
+########################################
 
-if [[ $REMOVE_NODE_RED -eq 1 ]]; then npm remove -g node-red || true; fi
-if [[ $REMOVE_LAMP -eq 1 ]]; then apt-get purge -y apache2\* mariadb-server\* php\*; rm -rf /usr/share/phpmyadmin; fi
-if [[ $REMOVE_MQTT -eq 1 ]]; then apt-get purge -y mosquitto\*; fi
-if [[ $REMOVE_MC -eq 1 ]]; then apt-get purge -y mc; fi
+# Node-RED törlése
+if [[ $REMOVE_NODE_RED -eq 1 ]]; then
+  npm remove -g node-red || true
+fi
 
-kill $SPID >/dev/null 2>&1
-printf "\r\e[32mEltávolítás kész!      \e[0m\n"
+# LAMP törlése
+if [[ $REMOVE_LAMP -eq 1 ]]; then
+  apt-get purge -y apache2\* mariadb-server\* php\*
+  rm -rf /usr/share/phpmyadmin
+fi
+
+# MQTT törlése
+if [[ $REMOVE_MQTT -eq 1 ]]; then
+  apt-get purge -y mosquitto\*
+fi
+
+# mc törlése
+if [[ $REMOVE_MC -eq 1 ]]; then
+  apt-get purge -y mc
+fi
+
+echo -e "\e[32mEltávolítás kész!\e[0m"
+fi
